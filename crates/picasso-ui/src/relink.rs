@@ -113,7 +113,7 @@ impl StudioApp {
             let facts: Vec<(MediaId, Option<crate::projectfile::MediaMetadata>)> = search
                 .found
                 .iter()
-                .map(|f| (f.media, crate::app::probe_file(&f.path, f.audio).ok()))
+                .map(|f| (f.media, { #[cfg(not(target_arch = "wasm32"))] { crate::app::probe_file(&f.path, f.audio).ok() } #[cfg(target_arch = "wasm32")] { None } }))
                 .collect();
             inbox.push(
                 &ctx,

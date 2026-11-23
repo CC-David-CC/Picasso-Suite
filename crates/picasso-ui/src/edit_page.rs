@@ -1588,12 +1588,13 @@ impl StudioApp {
                     egui::Slider::new(&mut s.crop_percent, 0.0..=50.0).text("Auto-zoom crop %"),
                 );
             }
-            let analysing = self.stab_rx.is_some();
+            let analysing = { #[cfg(not(target_arch = "wasm32"))] { self.stab_rx.is_some() } #[cfg(target_arch = "wasm32")] { false } };
             if ui
                 .add_enabled(!analysing, egui::Button::new("Analyze"))
                 .clicked()
             {
-                self.start_stabilization_analysis(ctx, id, path, s.method);
+                #[cfg(not(target_arch = "wasm32"))]
+self.start_stabilization_analysis(ctx, id, path, s.method);
             }
         }
         if s != original {
@@ -1649,12 +1650,13 @@ impl StudioApp {
             ui.add(egui::DragValue::new(&mut td.points[0].y).range(0.0..=1.0).speed(0.01));
             ui.label("y");
         });
-        let analysing = self.match_move_rx.is_some();
+        let analysing = { #[cfg(not(target_arch = "wasm32"))] { self.match_move_rx.is_some() } #[cfg(target_arch = "wasm32")] { false } };
         if ui
             .add_enabled(!analysing, egui::Button::new("Track point"))
             .clicked()
         {
-            self.start_match_move_analysis(ctx, id, path, td.points[0].clone());
+            #[cfg(not(target_arch = "wasm32"))]
+self.start_match_move_analysis(ctx, id, path, td.points[0].clone());
         }
         if !td.analyzed_frames.is_empty() {
             ui.label(

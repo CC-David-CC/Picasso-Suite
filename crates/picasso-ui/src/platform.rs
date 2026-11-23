@@ -17,6 +17,13 @@ pub(crate) struct ImportedFile {
 /// Something that finished in the background.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))] // choosing a folder is desktop only
 pub(crate) enum Incoming {
+    #[cfg(target_arch = "wasm32")]
+    WorkspacePage(crate::app::Page),
+    #[cfg(target_arch = "wasm32")]
+    WorkspaceSave {
+        epoch: u64,
+        result: Result<Option<(String, String)>, String>,
+    },
     Media(Vec<ImportedFile>),
     /// A project file: a project database or JSON text.
     Project {
@@ -53,7 +60,10 @@ pub(crate) enum Incoming {
         /// Names more than one file has.
         ambiguous: Vec<String>,
         /// What each found file says about itself.
-        facts: Vec<(picasso_core::MediaId, Option<crate::projectfile::MediaMetadata>)>,
+        facts: Vec<(
+            picasso_core::MediaId,
+            Option<crate::projectfile::MediaMetadata>,
+        )>,
         folder: String,
     },
     /// A folder to archive the project into was chosen (desktop only).
@@ -82,7 +92,7 @@ pub(crate) enum Incoming {
     Probed {
         file: ImportedFile,
         sound_only: bool,
-        probed: Result<picasso_media::MediaMetadata, String>,
+        probed: Result<crate::projectfile::MediaMetadata, String>,
     },
     /// A DaVinci Resolve file, unpacked and read in the background (desktop only).
     Resolved {
@@ -217,6 +227,11 @@ pub(crate) fn is_project_name(name: &str) -> bool {
 
 /// Lets the user pick images to import.
 pub(crate) fn pick_media(inbox: Inbox, ctx: egui::Context) {
+    #[cfg(target_arch = "wasm32")]
+    if crate::workspace::mounted() {
+        crate::workspace::pick_media(inbox, ctx);
+        return;
+    }
     spawn(async move {
         let Some(handles) = rfd::AsyncFileDialog::new()
             .set_title("Import media")
@@ -296,6 +311,11 @@ pub(crate) fn is_lut_name(name: &str) -> bool {
 
 /// Lets the user pick a project to open.
 pub(crate) fn pick_project(inbox: Inbox, ctx: egui::Context) {
+    #[cfg(target_arch = "wasm32")]
+    if crate::workspace::mounted() {
+        crate::workspace::pick_project(inbox, ctx);
+        return;
+    }
     spawn(async move {
         let Some(handle) = rfd::AsyncFileDialog::new()
             .set_title("Open project")
@@ -471,15 +491,16 @@ pub(crate) fn pick_export_file(
     });
 }
 
-/// Whether images can be re-read from the paths a project remembers.
-pub(crate) const CAN_READ_PATHS: bool = cfg!(not(target_arch = "wasm32"));
-
-/// Reads a file the project remembers by path. Always `None` in the browser.
+/// Reads a still the project remembers from disk or from its opened Files revision.
 pub(crate) fn read_path(path: &str) -> Option<Vec<u8>> {
-    if CAN_READ_PATHS && picasso_decode::refuse_path(path).is_none() {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        picasso_decode::refuse_path(path).is_none().then_some(())?;
         std::fs::read(path).ok()
-    } else {
-        None
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::workspace::image(path)
     }
 }
 

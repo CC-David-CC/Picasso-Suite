@@ -816,7 +816,6 @@ impl StudioApp {
     /// The cache an export reads: the originals, unless the Deliver page's "Use proxy media"
     /// checkbox (the "draft at proxy resolution" switch) is ticked. A copy is smaller than its
     /// file, so an export must not read one unless it was told to.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn export_cache(&self) -> picasso_render::MediaCache {
         if self.deliver_ui.proxy_media {
             self.cache.clone()

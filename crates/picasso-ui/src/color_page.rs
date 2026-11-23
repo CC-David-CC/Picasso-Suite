@@ -324,7 +324,7 @@ impl Default for ColorPage {
             curve_link: true,
             curve_mode: 0,
             curve_drag: None,
-            scope_worker: spawn_scope_worker(),
+            scope_worker: { #[cfg(not(target_arch = "wasm32"))] { spawn_scope_worker() } #[cfg(target_arch = "wasm32")] { None } },
         }
     }
 }

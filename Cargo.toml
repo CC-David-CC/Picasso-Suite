@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*"]
+default-members = ["apps/studio"]
 exclude = ["third_party"]
 
 [workspace.package]

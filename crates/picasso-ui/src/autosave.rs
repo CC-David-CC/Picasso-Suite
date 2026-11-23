@@ -41,6 +41,7 @@ pub(crate) struct Found {
 impl StudioApp {
     /// Writes an autosave when one is due. Called every frame; does nothing unless the project
     /// has changes and a minute has passed since the last one.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn tick_autosave(&mut self, ctx: &Context) {
         if !self.session.is_dirty() {
             // Nothing to keep: the timer starts again with the next change.

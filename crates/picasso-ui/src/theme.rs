@@ -11,17 +11,26 @@ use egui::{
     TextStyle, Visuals,
 };
 
+const fn studio_color(native: [u8; 3], browser: [u8; 3]) -> Color32 {
+    let [r, g, b] = if cfg!(target_arch = "wasm32") {
+        browser
+    } else {
+        native
+    };
+    Color32::from_rgb(r, g, b)
+}
+
 // ----- the chrome -----
-pub const MENU_BG: Color32 = Color32::from_rgb(23, 25, 26);
-pub const TOOLBAR1_BG: Color32 = Color32::from_rgb(24, 24, 26);
-pub const TOOLBAR2_BG: Color32 = Color32::from_rgb(34, 33, 38);
-pub const POOL_BG: Color32 = Color32::from_rgb(41, 40, 47);
-pub const POOL_HEADER_BG: Color32 = Color32::from_rgb(34, 33, 38);
-pub const VIEWER_BG: Color32 = Color32::from_rgb(26, 26, 26);
-pub const METER_BG: Color32 = Color32::from_rgb(34, 33, 38);
-pub const TRANSPORT_BG: Color32 = Color32::from_rgb(34, 33, 38);
-pub const RAIL_BG: Color32 = Color32::from_rgb(34, 33, 38);
-pub const TIMELINE_BG: Color32 = Color32::from_rgb(30, 29, 34);
+pub const MENU_BG: Color32 = studio_color([23, 25, 26], [31, 51, 48]);
+pub const TOOLBAR1_BG: Color32 = studio_color([24, 24, 26], [35, 60, 55]);
+pub const TOOLBAR2_BG: Color32 = studio_color([34, 33, 38], [30, 50, 48]);
+pub const POOL_BG: Color32 = studio_color([41, 40, 47], [40, 61, 60]);
+pub const POOL_HEADER_BG: Color32 = studio_color([34, 33, 38], [33, 53, 50]);
+pub const VIEWER_BG: Color32 = studio_color([26, 26, 26], [18, 27, 30]);
+pub const METER_BG: Color32 = studio_color([34, 33, 38], [28, 45, 47]);
+pub const TRANSPORT_BG: Color32 = studio_color([34, 33, 38], [32, 52, 50]);
+pub const RAIL_BG: Color32 = studio_color([34, 33, 38], [32, 52, 50]);
+pub const TIMELINE_BG: Color32 = studio_color([30, 29, 34], [19, 32, 37]);
 pub const PAGEBAR_BG: Color32 = Color32::from_rgb(23, 25, 26);
 pub const WINDOW_BORDER: Color32 = Color32::BLACK;
 /// The dark lines between panels.
@@ -46,17 +55,17 @@ pub const TIMECODE_BOX_BG: Color32 = Color32::from_rgb(14, 14, 16);
 pub const TIMECODE_TEXT: Color32 = Color32::from_rgb(235, 253, 254);
 
 // ----- general widgets (the pages that are not the Cut page) -----
-pub const PANEL: Color32 = Color32::from_rgb(34, 33, 38);
-pub const PANEL_DEEP: Color32 = Color32::from_rgb(26, 26, 26);
-pub const LINE: Color32 = Color32::from_rgb(58, 57, 63);
+pub const PANEL: Color32 = studio_color([34, 33, 38], [32, 48, 49]);
+pub const PANEL_DEEP: Color32 = studio_color([26, 26, 26], [25, 39, 42]);
+pub const LINE: Color32 = studio_color([58, 57, 63], [66, 91, 91]);
 pub const TEXT: Color32 = Color32::from_rgb(214, 216, 220);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(128, 128, 134);
-pub const ACCENT: Color32 = Color32::from_rgb(58, 138, 226);
+pub const ACCENT: Color32 = studio_color([58, 138, 226], [92, 198, 168]);
 pub const WARN: Color32 = Color32::from_rgb(232, 168, 56);
 /// A soloed track's button, as Resolve lights it.
 pub const SOLO: Color32 = Color32::from_rgb(214, 170, 40);
 /// The active timeline tool (the selection arrow), as in DaVinci Resolve.
-pub const TOOL_RED: Color32 = Color32::from_rgb(230, 75, 61);
+pub const TOOL_RED: Color32 = studio_color([230, 75, 61], [219, 171, 93]);
 pub const ERROR: Color32 = Color32::from_rgb(235, 96, 96);
 
 pub fn semibold(size: f32) -> FontId {

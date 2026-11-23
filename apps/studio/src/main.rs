@@ -187,6 +187,7 @@ impl eframe::App for Window {
                 })
             });
         }
+        #[cfg(not(target_arch = "wasm32"))]
         match page {
             Some(Some(page)) => self.app.set_page(page),
             Some(None) => {

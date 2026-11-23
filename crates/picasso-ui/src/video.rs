@@ -1,5 +1,4 @@
-//! Video files: decoded with FFmpeg on the desktop, in background threads. The browser build has
-//! no FFmpeg, so a video there shows the offline picture and cannot be imported.
+//! Video frames from the native decoder or the WebOS browser media host.
 
 use picasso_render::MediaCache;
 
@@ -16,10 +15,14 @@ pub(crate) fn new_cache(ctx: &egui::Context) -> MediaCache {
     }
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = ctx;
-        MediaCache::new()
+        MediaCache::with_video_source(std::sync::Arc::new(web::VideoPool::new(ctx, "timeline")))
+            .with_thumbnail_source(std::sync::Arc::new(web::VideoPool::new(ctx, "thumbnail")))
+            .with_source_viewer_source(std::sync::Arc::new(web::VideoPool::new(ctx, "source")))
     }
 }
+
+#[cfg(target_arch = "wasm32")]
+mod web;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {

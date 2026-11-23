@@ -2532,6 +2532,7 @@ version = "0.8.0"
 dependencies = [
  "egui",
  "image",
+ "js-sys",
  "picasso-aaf",
  "picasso-asr",
  "picasso-audio",
@@ -2549,6 +2550,7 @@ dependencies = [
  "serde_json",
  "tracing",
  "tracing-subscriber",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
 ]
 

@@ -60,7 +60,7 @@ pub enum MediaSource {
     },
     /// A still image. `path` is where it was imported from; the bytes are not in the project.
     Image { path: String },
-    /// A video file (desktop only). Read from `path` when a picture is needed.
+    /// A video file. Read from `path` when a picture is needed.
     Video { path: String },
     /// A sound file with no picture (desktop only). It goes on audio tracks.
     Audio { path: String },

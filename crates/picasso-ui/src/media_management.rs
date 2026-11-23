@@ -350,7 +350,7 @@ impl StudioApp {
             .filter_map(|(media, fact)| {
                 let path = new_paths.get(media)?;
                 let mut fact = fact.clone();
-                fact.path = path.clone();
+                #[cfg(not(target_arch = "wasm32"))] { fact.path = path.clone(); }
                 Some(fact)
             })
             .collect();

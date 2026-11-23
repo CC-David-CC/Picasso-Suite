@@ -632,6 +632,7 @@ impl StudioApp {
                     tracking,
                 ) && !tracking
                 {
+                    #[cfg(not(target_arch = "wasm32"))]
                     self.start_window_tracking(
                         ctx,
                         id,

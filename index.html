@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Picasso Suite</title>
+  <!-- Picasso Suite in the browser, for Playground (patches/davinci-resolve.yaml in github.com/daijro/openplayground). -->
+  <link data-trunk rel="rust" href="apps/studio/Cargo.toml" data-bin="picasso-suite" data-wasm-opt="0" />
+  <link data-trunk rel="icon" href="assets/icon.png" />
+  <link data-trunk rel="copy-file" href="web/canvas.css">
+  <link data-trunk rel="copy-file" href="web/startup.mjs">
+  <link rel="stylesheet" href="./canvas.css">
+  <script type="module" src="./startup.mjs"></script>
+</head>
+<body>
+  <canvas id="picasso_canvas"></canvas>
+  <div id="loading">Loading Picasso Suite&hellip;</div>
+</body>
+</html>

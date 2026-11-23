@@ -4,8 +4,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use egui::{vec2, Context, Ui};
-use picasso_decode::FrameProvider;
 use picasso_core::{ClipId, Command, MediaId, MediaSource, Outcome, Project, Session, TrackKind};
+#[cfg(not(target_arch = "wasm32"))]
+use picasso_decode::FrameProvider;
 use picasso_render::{Decoded, MediaCache};
 
 use crate::actions::{ClipCopy, MarkerDialog, Overlays, PlayRange};
@@ -78,8 +79,10 @@ pub struct StudioApp {
     /// The project was written for the exit: the window closes on the next frame.
     pub(crate) exit_now: bool,
     /// When the last autosave was written.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) autosave_at: std::time::Instant,
     /// An autosave could not be written: said once, not every minute.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) autosave_failed: bool,
     /// An autosave newer than its project was found: "Recover unsaved changes?" is on screen.
     pub(crate) recover: Option<crate::autosave::Found>,
@@ -277,8 +280,10 @@ impl StudioApp {
         #[cfg(not(target_arch = "wasm32"))]
         picasso_export::check_hardware();
         // Work that was never saved and is still here from a crash.
-        #[cfg(not(test))]
+        #[cfg(all(not(test), not(target_arch = "wasm32")))]
         app.look_for_orphan_autosave();
+        #[cfg(target_arch = "wasm32")]
+        crate::workspace::connect(&app.inbox, ctx);
         app
     }
 
@@ -356,7 +361,9 @@ impl StudioApp {
             exit_prompt: false,
             exit_after_save: false,
             exit_now: false,
+            #[cfg(not(target_arch = "wasm32"))]
             autosave_at: std::time::Instant::now(),
+            #[cfg(not(target_arch = "wasm32"))]
             autosave_failed: false,
             recover: None,
             recovering: false,
@@ -404,6 +411,8 @@ impl StudioApp {
         };
         #[cfg(not(target_arch = "wasm32"))]
         crate::session_log::status(false, &self.status.text);
+        #[cfg(target_arch = "wasm32")]
+        crate::workspace::status(&self.status.text);
     }
 
     pub(crate) fn fail(&mut self, error: impl std::fmt::Display) {
@@ -413,6 +422,8 @@ impl StudioApp {
         };
         #[cfg(not(target_arch = "wasm32"))]
         crate::session_log::status(true, &self.status.text);
+        #[cfg(target_arch = "wasm32")]
+        crate::workspace::status(&self.status.text);
     }
 
     // ----- commands -----
@@ -457,8 +468,10 @@ impl StudioApp {
     /// Applies a background stabilization analysis result to the given clip as one undo step.
     /// The measured camera path goes in; the settings the user has now (method, smoothness, crop)
     /// stay as they are, including any change made while the analysis was running.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn apply_stabilization_result(&mut self) {
-        let Some((clip_id, result)) = self.stab_rx.as_mut().and_then(|rx| rx.try_recv().ok()) else {
+        let Some((clip_id, result)) = self.stab_rx.as_mut().and_then(|rx| rx.try_recv().ok())
+        else {
             return;
         };
         let matrices = match result {
@@ -483,9 +496,12 @@ impl StudioApp {
     /// Applies a background match-move result to the given clip as one undo step: the tracked
     /// point and its position in every frame replace the clip's point track. Other tracks (the
     /// Color page windows) are kept.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn apply_match_move_result(&mut self) {
-        let Some((clip_id, point, result)) =
-            self.match_move_rx.as_mut().and_then(|rx| rx.try_recv().ok())
+        let Some((clip_id, point, result)) = self
+            .match_move_rx
+            .as_mut()
+            .and_then(|rx| rx.try_recv().ok())
         else {
             return;
         };
@@ -519,19 +535,23 @@ impl StudioApp {
 
     /// Applies a background Color page window tracking result as one undo step: the window is
     /// re-centred on the tracked region and the per-frame motion is stored with the clip.
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn apply_window_track_result(&mut self) {
         let mut finished = false;
-        let received = self.window_track_rx.as_mut().and_then(|rx| match rx.try_recv() {
-            Ok(result) => {
-                finished = true;
-                Some(result)
-            }
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                finished = true;
-                None
-            }
-            Err(std::sync::mpsc::TryRecvError::Empty) => None,
-        });
+        let received = self
+            .window_track_rx
+            .as_mut()
+            .and_then(|rx| match rx.try_recv() {
+                Ok(result) => {
+                    finished = true;
+                    Some(result)
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    finished = true;
+                    None
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => None,
+            });
         if finished {
             self.window_track_rx = None;
         }
@@ -1113,6 +1133,8 @@ impl StudioApp {
         self.playhead = 0;
         self.playing = false;
         self.project_path = path;
+        #[cfg(target_arch = "wasm32")]
+        crate::workspace::bind(self.project_path.as_deref());
         // A copy offered for the project before this one does not belong to it.
         self.recover = None;
         // The new project's files may have copies of their own already.
@@ -1125,14 +1147,19 @@ impl StudioApp {
                 self.replace_session(project, path);
                 self.saved_text = Some(text.to_string());
                 let offline = self.reload_media();
+                #[cfg(target_arch = "wasm32")]
+                let offline = offline + self.project().media.iter().filter(|item| {
+                    matches!(&item.source, MediaSource::Video {path} if crate::workspace::duration(path).is_none())
+                }).count();
                 self.info(if offline == 0 {
                     format!("Opened {name}")
                 } else {
                     format!(
-                        "Opened {name}; {offline} image(s) could not be found and show as offline"
+                        "Opened {name}; {offline} media file(s) could not be found and show as offline"
                     )
                 });
                 // Work the project file does not have, kept when the program last stopped.
+                #[cfg(not(target_arch = "wasm32"))]
                 self.look_for_autosave();
                 true
             }
@@ -1289,11 +1316,33 @@ impl StudioApp {
     fn import_path_media(&mut self, file: ImportedFile, sound_only: bool) {
         #[cfg(target_arch = "wasm32")]
         {
-            let _ = sound_only;
-            self.fail(format!(
-                "{}: video and sound need the desktop app (this browser build only reads images)",
-                file.name
-            ));
+            let duration = file.path.as_deref().and_then(crate::workspace::duration);
+            if sound_only || duration.is_none() {
+                self.fail(format!(
+                    "{}: import browser-supported video from WebOS Files.",
+                    file.name
+                ));
+                return;
+            }
+            let Some((path, seconds)) = file.path.zip(duration) else {
+                return;
+            };
+            let fps = self.project().fps;
+            let length = (seconds * f64::from(fps.num) / f64::from(fps.den.max(1))).ceil() as u64;
+            let name = file
+                .name
+                .rsplit_once('.')
+                .map_or(file.name.as_str(), |(stem, _)| stem);
+            if let Some(Outcome::Media(id)) = self.run(Command::AddMedia {
+                name: name.to_string(),
+                source: MediaSource::Video { path },
+                length: Some(length.max(1)),
+                default_duration: length.max(1),
+            }) {
+                self.media_generation += 1;
+                self.selected_media = Some(id);
+                self.info("Imported video");
+            }
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -1571,12 +1620,12 @@ impl StudioApp {
         true
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn save_to_known_path(&mut self, _ctx: &Context, _bytes: Vec<u8>) -> bool {
-        false
-    }
-
     pub(crate) fn save(&mut self, ctx: &Context, ask_where: bool) {
+        #[cfg(target_arch = "wasm32")]
+        if self.pending_saved.is_some() {
+            self.info("The current save is still running.");
+            return;
+        }
         let text = match self.project().to_json() {
             Ok(text) => text,
             Err(e) => {
@@ -1592,6 +1641,7 @@ impl StudioApp {
             }
         };
         self.pending_saved = Some(text);
+        #[cfg(not(target_arch = "wasm32"))]
         if !ask_where && self.save_to_known_path(ctx, bytes.clone()) {
             return;
         }
@@ -1607,6 +1657,34 @@ impl StudioApp {
                 }
             })
             .collect();
+        #[cfg(target_arch = "wasm32")]
+        if crate::workspace::mounted() {
+            let known = (!ask_where)
+                .then(|| self.project_path.clone())
+                .flatten()
+                .filter(|path| path.starts_with("webos:/"));
+            let media = self
+                .project()
+                .media
+                .iter()
+                .filter_map(|item| match &item.source {
+                    MediaSource::Video { path }
+                    | MediaSource::Image { path }
+                    | MediaSource::Audio { path } => Some(path.clone()),
+                    _ => None,
+                })
+                .collect();
+            crate::workspace::write_project(
+                self.inbox.clone(),
+                ctx.clone(),
+                self.epoch,
+                known,
+                format!("{stem}.pcsp"),
+                bytes,
+                media,
+            );
+            return;
+        }
         platform::save_as(
             self.inbox.clone(),
             ctx.clone(),
@@ -1635,6 +1713,33 @@ impl StudioApp {
     pub(crate) fn process_inbox(&mut self) {
         for item in self.inbox.take() {
             match item {
+                #[cfg(target_arch = "wasm32")]
+                Incoming::WorkspacePage(page) => {
+                    self.manager.open = false;
+                    self.page = page;
+                }
+                #[cfg(target_arch = "wasm32")]
+                Incoming::WorkspaceSave { epoch, result } => {
+                    if epoch != self.epoch {
+                        continue;
+                    }
+                    let snapshot = self.pending_saved.take();
+                    match result {
+                        Ok(Some((path, name))) => {
+                            let unchanged = self.project().to_json().ok() == snapshot;
+                            self.project_path = Some(path);
+                            crate::workspace::bind(self.project_path.as_deref());
+                            self.saved_text = snapshot;
+                            if unchanged {
+                                self.session.mark_saved();
+                            }
+                            self.info(format!("Saved {name}"));
+                        }
+                        Ok(None) => {}
+                        Err(error) => self.fail(error),
+                    }
+                    self.exit_after_save = false;
+                }
                 Incoming::Media(files) => files.into_iter().for_each(|f| self.import_file(f)),
                 Incoming::Project { name, path, bytes } => self.open_bytes(&name, path, bytes),
                 Incoming::Saved {
@@ -1726,15 +1831,28 @@ impl StudioApp {
                 Incoming::Error(e) => {
                     // A failed save is not followed by an exit.
                     self.exit_after_save = false;
+                    #[cfg(target_arch = "wasm32")]
+                    if !crate::workspace::mounted() {
+                        self.pending_saved = None;
+                    }
                     self.fail(e);
                 }
                 // The place to save to was not chosen: the program stays open.
-                Incoming::SaveCancelled => self.exit_after_save = false,
+                Incoming::SaveCancelled => {
+                    self.exit_after_save = false;
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        self.pending_saved = None;
+                    }
+                }
             }
         }
         self.read_wanted_codecs();
+        #[cfg(not(target_arch = "wasm32"))]
         self.apply_stabilization_result();
+        #[cfg(not(target_arch = "wasm32"))]
         self.apply_match_move_result();
+        #[cfg(not(target_arch = "wasm32"))]
         self.apply_window_track_result();
     }
 
@@ -1758,6 +1876,7 @@ impl StudioApp {
         self.process_inbox();
         self.refresh_proxies_if_needed();
         self.watch_for_close(&ctx);
+        #[cfg(not(target_arch = "wasm32"))]
         self.tick_autosave(&ctx);
         self.recover_window(&ctx);
         self.start_play_when_placed();
@@ -1829,6 +1948,8 @@ impl StudioApp {
         }
 
         self.frame_ui(ui, &ctx);
+        #[cfg(target_arch = "wasm32")]
+        crate::workspace::call("state", &[self.session.is_dirty().into()]);
         self.action_windows(&ctx);
         // A drag ends when the pointer is up; the next change is a new undo step.
         if !ctx.input(|i| i.pointer.any_down()) {
@@ -1926,7 +2047,24 @@ impl StudioApp {
         };
         self.toolbar1(ui, ctx, &s);
         self.menu_row(ui, ctx, &s);
+        #[cfg(not(target_arch = "wasm32"))]
         self.page_bar(ui, &s);
+        #[cfg(target_arch = "wasm32")]
+        if !crate::workspace::mounted() {
+            self.page_bar(ui, &s);
+        } else {
+            let page = match self.page {
+                Page::Media => "media",
+                Page::Capture => "photo",
+                Page::Cut => "cut",
+                Page::Edit => "edit",
+                Page::Effects => "fusion",
+                Page::Color => "color",
+                Page::Audio => "audio",
+                Page::Deliver => "deliver",
+            };
+            crate::workspace::call("page", &[page.into()]);
+        }
         // The window's thin black border.
         ui.painter()
             .rect_filled(s.r(0.0, 0.0, 3.0, s.h), 0.0, theme::WINDOW_BORDER);
@@ -2151,7 +2289,11 @@ fn track_point(
             at = tracked.position;
         }
         let (dx, dy) = ((at.x - start.x) / w, (at.y - start.y) / w);
-        matrices.push([[1.0, 0.0, dx as f32], [0.0, 1.0, dy as f32], [0.0, 0.0, 1.0]]);
+        matrices.push([
+            [1.0, 0.0, dx as f32],
+            [0.0, 1.0, dy as f32],
+            [0.0, 0.0, 1.0],
+        ]);
     }
     Ok(matrices)
 }
@@ -2176,9 +2318,8 @@ fn track_window(
     let cy = window.center[1] as f64 * h;
     let rx = (window.size[0] as f64 * w / 2.0).max(2.0);
     let ry = (window.size[1] as f64 * h / 2.0).max(2.0);
-    let corner = |u: f64, v: f64| {
-        picasso_track::Vec2::new(cx + u * cos - v * sin, cy + u * sin + v * cos)
-    };
+    let corner =
+        |u: f64, v: f64| picasso_track::Vec2::new(cx + u * cos - v * sin, cy + u * sin + v * cos);
     let quad = [
         corner(-rx, -ry),
         corner(rx, -ry),

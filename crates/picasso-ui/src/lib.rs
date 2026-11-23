@@ -54,7 +54,6 @@ mod composer;
 mod render_cache;
 #[cfg(not(target_arch = "wasm32"))]
 mod render_presets;
-#[cfg(not(target_arch = "wasm32"))]
 mod effect_presets;
 #[cfg(not(target_arch = "wasm32"))]
 mod resolve;
@@ -69,6 +68,8 @@ mod video_layout;
 #[cfg(not(target_arch = "wasm32"))]
 mod update;
 mod video;
+#[cfg(target_arch = "wasm32")]
+mod workspace;
 mod viewer;
 mod wheel;
 mod widgets;

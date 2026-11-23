@@ -15,7 +15,7 @@ pub(crate) struct FpsPrompt {
     pub fps: Fps,
     pub files: Vec<ImportedFile>,
     /// What the first file's probe found, so answering does not read the file again.
-    pub probed: Option<Result<picasso_media::MediaMetadata, String>>,
+    pub probed: Option<Result<crate::projectfile::MediaMetadata, String>>,
 }
 
 /// The common frame rates, to which a measured rate that is nearly one of them is rounded.
@@ -221,7 +221,7 @@ impl StudioApp {
         let mut files = prompt.files.into_iter();
         if let Some(first) = files.next() {
             match prompt.probed {
-                Some(probed) => self.add_probed(first, false, probed),
+                #[cfg(not(target_arch = "wasm32"))] Some(probed) => self.add_probed(first, false, probed), #[cfg(target_arch = "wasm32")] Some(_) => self.import_file(first),
                 None => self.import_file(first),
             }
         }
